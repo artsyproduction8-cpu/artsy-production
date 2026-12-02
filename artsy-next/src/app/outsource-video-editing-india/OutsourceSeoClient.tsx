@@ -36,12 +36,12 @@ const SAMPLES = [
   {
     id: 'out2',
     category: 'Destination Wedding',
-    title: 'Anoop & Ansa — Traditional Wedding Highlights',
+    title: 'Juhi & Swapnil — Grand North Indian Wedding',
     description: 'Story-led ceremony highlight cut with multi-track vocal speeches, natural skin tones, and licensed music pacing.',
     turnaround: '7–10 Working Days',
-    image: getStreamUrl('thumbnails/Wedding/ANOOP___ANSA_HIGHLIGHTS_Low_thumb.jpg'),
-    videoUrl: getStreamUrl('previews/Wedding/ANOOP___ANSA_HIGHLIGHTS_Low_preview.mp4'),
-    masterUrl: getStreamUrl('Wedding/ANOOP & ANSA HIGHLIGHTS Low.mp4'),
+    image: getStreamUrl('thumbnails/Wedding/Juhi__Swapnils_Grand_North_Indian_Wedding_Film___Cinematic_Highlights_thumb.jpg'),
+    videoUrl: getStreamUrl('previews/Wedding/Juhi__Swapnils_Grand_North_Indian_Wedding_Film___Cinematic_Highlights_preview.mp4'),
+    masterUrl: getStreamUrl('Wedding/Juhi  Swapnils Grand North Indian Wedding Film — Cinematic Highlights.mp4'),
     aspect: '16/9' as const,
     meta: [
       { label: 'Workflow', value: '100% White-Label NDA' },

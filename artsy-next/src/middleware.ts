@@ -263,7 +263,7 @@ export async function middleware(request: NextRequest) {
   // ─────────────────────────────────────────────────────────────────────────────
 
   // Exempt public routes from any server route blocking or cookie manipulation
-  const publicRoutes = ['/', '/creators', '/work', '/services', '/pricing', '/about', '/contact', '/book'];
+  const publicRoutes = ['/', '/creators', '/work', '/services', '/about', '/contact', '/book'];
   const isPublicRoute = publicRoutes.some((route) => pathname === route || (route !== '/' && pathname.startsWith(route + '/')));
   if (isPublicRoute) {
     return NextResponse.next();

@@ -81,11 +81,6 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/pricing" className="hover:text-white transition-colors">
-                  Pricing &amp; Package Matrix
-                </Link>
-              </li>
-              <li>
                 <Link href="/creators" className="hover:text-white transition-colors">
                   Vetted Creators Roster
                 </Link>

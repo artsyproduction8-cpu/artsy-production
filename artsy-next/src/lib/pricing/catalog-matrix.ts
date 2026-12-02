@@ -14,6 +14,7 @@ export interface ServiceProduct {
   categoryId: string;
   name: string;
   duration: string;
+  bundleUnits?: number; // Number of independent deliverables/projects in a bundle (default 1)
   basePrice: number; // in INR
   slaHours: number; // e.g. 168 (7 days), 96 (4 days), 48 (2 days)
   standardDelivery: string;
@@ -198,12 +199,13 @@ export const DEFAULT_PRICING_MATRIX: ServiceCategory[] = [
         categoryId: 'wedding',
         name: 'Reel Trio Bundle (3 Reels)',
         duration: '3x 30–60 sec',
+        bundleUnits: 3,
         basePrice: 5000,
         slaHours: 144,
         standardDelivery: '144 hours SLA (6 days)',
-        rushOptions: '+₹2,000 (72h Rush)',
-        rushFee: 2000,
-        rushMultiplier: 1.4,
+        rushOptions: '+₹3,000 (72h Express)',
+        rushFee: 3000,
+        rushMultiplier: 1.6,
         creatorSharePct: 70,
         description: 'Complete 3-part social campaign with distinct emotional, party, and detail 9:16 vertical cuts.',
         deliverables: ['3 Distinct 9:16 Vertical Video Reels', 'Emotional, Party & Detail Cuts', 'Trending Audio Beat Sync', 'Consistent Rec.709 Color Palette', '1 Free Revision Round per Reel'],
@@ -217,12 +219,13 @@ export const DEFAULT_PRICING_MATRIX: ServiceCategory[] = [
         categoryId: 'wedding',
         name: 'Reel Master Suite (5 Reels)',
         duration: '5x 30–60 sec',
+        bundleUnits: 5,
         basePrice: 8000,
         slaHours: 240,
         standardDelivery: '240 hours SLA (10 days)',
-        rushOptions: '+₹3,000 (120h Rush)',
-        rushFee: 3000,
-        rushMultiplier: 1.25,
+        rushOptions: '+₹5,000 (120h Express)',
+        rushFee: 5000,
+        rushMultiplier: 1.625,
         creatorSharePct: 70,
         description: 'Full 5-reel vertical social content slate covering entire sequence: Entry, Ceremony, Details, Dance, and Outro.',
         deliverables: ['5 Complete Vertical 9:16 Social Edits', 'Full Sequence Coverage', 'Custom Instagram Grid Covers', 'Dynamic Speed Ramps & Foley SFX', '1 Free Revision Round per Reel'],
@@ -289,12 +292,13 @@ export const DEFAULT_PRICING_MATRIX: ServiceCategory[] = [
         categoryId: 'wedding',
         name: 'Studio Growth Retainer (5 Projects/Mo)',
         duration: '5 Full Projects',
+        bundleUnits: 5,
         basePrice: 22500,
         slaHours: 120,
         standardDelivery: '5 working days priority',
-        rushOptions: '+₹5,000 (Priority Lane)',
-        rushFee: 5000,
-        rushMultiplier: 1.22,
+        rushOptions: '+₹10,000 (48–72h Priority)',
+        rushFee: 10000,
+        rushMultiplier: 1.44,
         creatorSharePct: 70,
         description: 'Monthly B2B studio volume retainer for 5 complete client edits (Highlight + Teaser) with dedicated senior editor.',
         deliverables: ['5 Complete Client Deliverables (Highlight + Teaser)', 'Dedicated Lead Editor Matched to Studio Style', 'Custom LUT & Project Presets Logged', 'Priority 5-Day Delivery Window', 'Monthly GST Business Invoicing'],
@@ -307,12 +311,13 @@ export const DEFAULT_PRICING_MATRIX: ServiceCategory[] = [
         categoryId: 'wedding',
         name: 'Agency Scale Retainer (10 Projects/Mo)',
         duration: '10 Full Projects',
+        bundleUnits: 10,
         basePrice: 40000,
         slaHours: 72,
         standardDelivery: '72 hours SLA',
-        rushOptions: '+₹8,000 (Rush Lane)',
-        rushFee: 8000,
-        rushMultiplier: 1.2,
+        rushOptions: '+₹20,000 (24–48h Express)',
+        rushFee: 20000,
+        rushMultiplier: 1.5,
         creatorSharePct: 72,
         description: 'High-throughput B2B agency retainer for 10 complete wedding deliverables with 2-editor cluster and timeline handoffs.',
         deliverables: ['10 Complete Wedding Deliverables (Full Suite + Reels)', 'Dedicated 2-Editor Cluster + QC Supervisor', '48–72 Hour Rush Turnaround Priority', 'Raw Timeline Project Handoff (PRPROJ/DRP)', 'Dedicated Account Manager'],
@@ -1040,6 +1045,7 @@ export function getBookSubCategories(matrix: ServiceCategory[]) {
         label: p.name,
         base: p.basePrice,
         duration: p.duration,
+        bundleUnits: getBundleUnits(p),
         tag: p.tag,
         standardDelivery: p.standardDelivery,
         slaHours: p.slaHours,
@@ -1048,6 +1054,180 @@ export function getBookSubCategories(matrix: ServiceCategory[]) {
       }));
   }
   return result;
+}
+
+/**
+ * Resolves the bundle unit multiplier (number of reels/projects inside a package).
+ * Single-project SKUs return 1; multi-unit bundles return 3, 5, or 10.
+ */
+export function getBundleUnits(
+  productOrId?: { id?: string; bundleUnits?: number } | string
+): number {
+  if (!productOrId) return 1;
+  if (typeof productOrId === 'object') {
+    if (typeof productOrId.bundleUnits === 'number' && productOrId.bundleUnits > 1) {
+      return Math.round(productOrId.bundleUnits);
+    }
+    const id = (productOrId.id || '').toLowerCase();
+    if (id === 'reel-trio') return 3;
+    if (id === 'reel-master') return 5;
+    if (id === 'white-label-retainer-5') return 5;
+    if (id === 'white-label-retainer-10') return 10;
+    return 1;
+  }
+  const idLower = productOrId.toLowerCase();
+  if (idLower === 'reel-trio') return 3;
+  if (idLower === 'reel-master') return 5;
+  if (idLower === 'white-label-retainer-5') return 5;
+  if (idLower === 'white-label-retainer-10') return 10;
+  return 1;
+}
+
+/**
+ * Calculates total camera angle surcharge scaled proportionally by bundle units.
+ */
+export function getScaledCameraAngleCost(
+  angleRule: CameraAngleRule | undefined,
+  isWeddingPersonal: boolean,
+  bundleUnits: number = 1
+): number {
+  if (!angleRule) return 0;
+  const unitCost = isWeddingPersonal ? angleRule.costWeddingPersonal : angleRule.costBrandCorporate;
+  const units = Math.max(1, Math.round(bundleUnits || 1));
+  return unitCost * units;
+}
+
+/**
+ * Canonical product-aware SLA generator shared identically between
+ * /book UI, /admin/pricing simulator, and server-side /api/orders/create.
+ * Ensures SLA surcharges and turnaround hours scale accurately per unit in bundles.
+ */
+export function getAvailableSlaOptionsForProduct(
+  categoryId: string,
+  product?: { id?: string; label?: string; name?: string; bundleUnits?: number; slaHours?: number },
+  baseSlas: DeliverySlaRule[] = DEFAULT_DELIVERY_SLAS
+): DeliverySlaRule[] {
+  const subIdLower = (product?.id || '').toLowerCase();
+  const subLabelLower = (product?.label || product?.name || '').toLowerCase();
+  const units = getBundleUnits(product);
+
+  // 1. Wedding / Social Reels (48h/reel standard; 24h/reel +₹1,000/reel express)
+  const isWeddingReel =
+    subIdLower === 'reel-only' ||
+    subIdLower === 'reel-trio' ||
+    subIdLower === 'reel-master' ||
+    (categoryId === 'wedding' && (subIdLower.includes('reel') || subLabelLower.includes('reel')));
+
+  if (isWeddingReel) {
+    const standardHours = 48 * units;
+    const rushHours = 24 * units;
+    const rushCost = 1000 * units;
+
+    const standardDaysLabel =
+      units === 1 ? '48 Hours Express' : `${standardHours} Hours SLA (${Math.round(standardHours / 24)} Days)`;
+    const rushDaysLabel =
+      units === 1 ? '24 Hours Express' : `${rushHours} Hours Express (${Math.round(rushHours / 24)} Days)`;
+
+    return [
+      {
+        id: 'standard',
+        label: `Standard Reel SLA (${standardHours}h)`,
+        turnaroundDays: standardDaysLabel,
+        hours: standardHours,
+        costWeddingPersonal: 0,
+        costBrandCorporate: 0,
+        description:
+          units === 1
+            ? 'Fast 48-hour turn with beat sync, dynamic motion, and color polish.'
+            : `Complete ${units}-reel campaign conformed to music drops and color polish (48h per reel).`,
+      },
+      {
+        id: 'priority',
+        label: `${rushHours}h Express Rush`,
+        turnaroundDays: rushDaysLabel,
+        hours: rushHours,
+        costWeddingPersonal: rushCost,
+        costBrandCorporate: rushCost,
+        description:
+          units === 1
+            ? 'Top-of-queue overnight priority dispatch for time-sensitive social drops.'
+            : `Expedited ${rushHours}-hour priority turnaround across all ${units} vertical reels (24h per reel).`,
+      },
+    ];
+  }
+
+  // 2. Pre-Wedding couple films (5 Working Days standard, 10 days for complete suite)
+  const isPreWedding = subIdLower.includes('pre-wedding') || subLabelLower.includes('pre-wedding');
+  if (isPreWedding) {
+    const isSuite = subIdLower === 'pre-wedding-suite';
+    const priorityRule = baseSlas.find((s) => s.id === 'priority') || DEFAULT_DELIVERY_SLAS[1];
+    return [
+      {
+        id: 'standard',
+        label: isSuite ? 'Standard Destination Suite SLA' : 'Standard Pre-Wedding SLA',
+        turnaroundDays: isSuite ? '10 Working Days' : '5 Working Days',
+        hours: isSuite ? 240 : 120,
+        costWeddingPersonal: 0,
+        costBrandCorporate: 0,
+        description: isSuite
+          ? 'Complete destination suite: 3–5m narrative story film, 60s teaser, and 9:16 social reel.'
+          : 'Cinematic color conform, aerial drone stabilization, and dialogue audio mastering.',
+      },
+      {
+        id: 'priority',
+        label: isSuite ? 'Priority 5-Day Rush SLA' : 'Priority 48h Rush SLA',
+        turnaroundDays: isSuite ? '5 Working Days Priority' : '48 Hours Express',
+        hours: isSuite ? 120 : 48,
+        costWeddingPersonal: priorityRule.costWeddingPersonal,
+        costBrandCorporate: priorityRule.costBrandCorporate,
+        description: isSuite
+          ? 'Expedited 5-day rush delivery across all 3 destination deliverables.'
+          : 'Expedited timeline assembly for immediate Save-the-Date social announcement.',
+      },
+    ];
+  }
+
+  // 3. Studio / Agency Retainers (5 or 10 full wedding projects — Priority SLA scales by units)
+  const isRetainer = subIdLower.includes('retainer') || subLabelLower.includes('retainer');
+  if (isRetainer) {
+    const isAgency = subIdLower.includes('10') || units >= 10;
+    const priorityRule = baseSlas.find((s) => s.id === 'priority') || DEFAULT_DELIVERY_SLAS[1];
+    const scaledPriorityWeddingCost = priorityRule.costWeddingPersonal * units;
+    const scaledPriorityBrandCost = priorityRule.costBrandCorporate * units;
+
+    return [
+      {
+        id: 'standard',
+        label: isAgency ? 'Agency Scale Retainer SLA' : 'Studio Growth Retainer SLA',
+        turnaroundDays: isAgency ? '72 Hours SLA per project' : '5 Working Days Priority per project',
+        hours: isAgency ? 72 : 120,
+        costWeddingPersonal: 0,
+        costBrandCorporate: 0,
+        description: isAgency
+          ? 'Dedicated two-editor cluster with 48–72h turnaround and raw project files across all 10 projects.'
+          : 'Dedicated senior cutter with priority 5-day SLA and 24h revision turnaround across all 5 projects.',
+      },
+      {
+        id: 'priority',
+        label: isAgency ? '24–48h Express Cluster SLA' : '48–72h Priority Lane SLA',
+        turnaroundDays: isAgency ? '24–48 Hours Express per project' : '48–72 Hours Priority per project',
+        hours: isAgency ? 48 : 72,
+        costWeddingPersonal: scaledPriorityWeddingCost,
+        costBrandCorporate: scaledPriorityBrandCost,
+        description: isAgency
+          ? `Dedicated rapid-dispatch rush sprint across all ${units} agency projects (+₹${priorityRule.costWeddingPersonal.toLocaleString('en-IN')} per project).`
+          : `Expedited 48–72h turnaround across all ${units} studio retainer projects (+₹${priorityRule.costWeddingPersonal.toLocaleString('en-IN')} per project).`,
+      },
+    ];
+  }
+
+  // 4. Standard Wedding Films (7–10 days standard, 4–5 days priority)
+  if (categoryId === 'wedding') {
+    return baseSlas.filter((s) => s.id !== 'rush' && s.hours !== 48);
+  }
+
+  // 5. Brand / Corporate / Personal defaults
+  return baseSlas;
 }
 
 /**

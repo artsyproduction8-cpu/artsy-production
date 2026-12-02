@@ -424,9 +424,6 @@ export default function CoverflowReels() {
     >
       {/* Section Header */}
       <div className="max-w-[1200px] mx-auto px-6 sm:px-8 mb-8 text-center sm:text-left">
-        <span className="text-[11px] font-bold tracking-widest uppercase text-[#3B82F6] block mb-1.5">
-          Selected Showcase
-        </span>
         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#1D1D1F]">
           Cinematic craftsmanship in motion.
         </h2>

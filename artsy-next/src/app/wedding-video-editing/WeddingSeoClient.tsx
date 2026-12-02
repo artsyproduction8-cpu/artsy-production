@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import StudioVideoModal, { ModalVideoItem } from '../components/marketing/StudioVideoModal';
+import B2BComparisonSection from '../components/marketing/B2BComparisonSection';
 
 interface FAQItem {
   question: string;
@@ -616,6 +617,9 @@ export default function WeddingSeoClient({ faqs }: WeddingSeoClientProps) {
           </p>
         </div>
       </section>
+
+      {/* 5.5. B2B STUDIO COMPARISON & TRIAL */}
+      <B2BComparisonSection />
 
       {/* 6. FAQ (CLEAN & ACCORDION) */}
       <section className="w-full py-16 sm:py-20 bg-[#F5F5F7]" id="faq">

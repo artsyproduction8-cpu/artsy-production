@@ -29,7 +29,10 @@ import {
   DEFAULT_CAMERA_ANGLES,
   DEFAULT_DELIVERY_SLAS,
   ServiceCategory,
-  ServiceProduct
+  ServiceProduct,
+  getBundleUnits,
+  getScaledCameraAngleCost,
+  getAvailableSlaOptionsForProduct
 } from './catalog-matrix';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -453,7 +456,12 @@ export function calculateLivePrice(
     currentDeliveryDays = Math.ceil((catalogProduct.slaHours || 168) / 24);
   }
 
-  // 1. Camera angles adjustment
+  const bundleUnits = getBundleUnits(
+    catalogProduct || (subCategoryInput ? String(subCategoryInput) : undefined)
+  );
+  const resolvedCategoryId = catalogCategory?.id || ruleKey;
+
+  // 1. Camera angles adjustment (scaled by bundleUnits for multi-reel/retainer packages)
   if (selections.angles) {
     const isWeddingPersonal = Boolean(
       (catalogCategory && (catalogCategory.id === 'wedding' || catalogCategory.id === 'personal')) ||
@@ -463,10 +471,10 @@ export function calculateLivePrice(
     );
     const angleRule = DEFAULT_CAMERA_ANGLES.find(a => a.id === selections.angles);
     if (angleRule) {
-      const angleCostRupees = isWeddingPersonal ? angleRule.costWeddingPersonal : angleRule.costBrandCorporate;
+      const angleCostRupees = getScaledCameraAngleCost(angleRule, isWeddingPersonal, bundleUnits);
       if (angleCostRupees > 0) {
         adjustments.push({
-          name: angleRule.label,
+          name: bundleUnits > 1 ? `${angleRule.label} (×${bundleUnits})` : angleRule.label,
           costPaise: angleCostRupees * 100,
           costRupees: angleCostRupees
         });
@@ -475,15 +483,16 @@ export function calculateLivePrice(
   } else if (effectiveRule.options.cameraAngles && selections.cameraAngleValue !== undefined) {
     const found = effectiveRule.options.cameraAngles.find(a => a.value === selections.cameraAngleValue);
     if (found && found.costPaise !== 0) {
+      const scaledPaise = found.costPaise * bundleUnits;
       adjustments.push({
-        name: found.label,
-        costPaise: found.costPaise,
-        costRupees: paiseToRupees(found.costPaise)
+        name: bundleUnits > 1 ? `${found.label} (×${bundleUnits})` : found.label,
+        costPaise: scaledPaise,
+        costRupees: paiseToRupees(scaledPaise)
       });
     }
   }
 
-  // 2. Turnaround / Delivery SLA adjustment
+  // 2. Turnaround / Delivery SLA adjustment (using product-aware & unit-scaled SLA options)
   if (selections.turnaround) {
     const isWeddingPersonal = Boolean(
       (catalogCategory && (catalogCategory.id === 'wedding' || catalogCategory.id === 'personal')) ||
@@ -491,12 +500,17 @@ export function calculateLivePrice(
       rawKey.includes('personal') ||
       rawKey.includes('maternity')
     );
-    const slaRule = DEFAULT_DELIVERY_SLAS.find(s => s.id === selections.turnaround);
+    const productSlas = getAvailableSlaOptionsForProduct(
+      resolvedCategoryId,
+      catalogProduct || (subCategoryInput ? { id: String(subCategoryInput), name: resolvedServiceName } : undefined),
+      DEFAULT_DELIVERY_SLAS
+    );
+    const slaRule = productSlas.find(s => s.id === selections.turnaround) || DEFAULT_DELIVERY_SLAS.find(s => s.id === selections.turnaround);
     if (slaRule) {
       const slaCostRupees = isWeddingPersonal ? slaRule.costWeddingPersonal : slaRule.costBrandCorporate;
       if (slaCostRupees > 0) {
         adjustments.push({
-          name: slaRule.label,
+          name: bundleUnits > 1 && !slaRule.label.includes('×') ? `${slaRule.label} (×${bundleUnits})` : slaRule.label,
           costPaise: slaCostRupees * 100,
           costRupees: slaCostRupees
         });
@@ -504,10 +518,11 @@ export function calculateLivePrice(
       currentDeliveryDays = Math.ceil(slaRule.hours / 24);
     }
   } else if (selections.isRush && effectiveRule.options.rushTurnaround) {
+    const scaledRushPaise = effectiveRule.options.rushTurnaround.costPaise * bundleUnits;
     adjustments.push({
-      name: effectiveRule.options.rushTurnaround.label,
-      costPaise: effectiveRule.options.rushTurnaround.costPaise,
-      costRupees: paiseToRupees(effectiveRule.options.rushTurnaround.costPaise)
+      name: bundleUnits > 1 ? `${effectiveRule.options.rushTurnaround.label} (×${bundleUnits})` : effectiveRule.options.rushTurnaround.label,
+      costPaise: scaledRushPaise,
+      costRupees: paiseToRupees(scaledRushPaise)
     });
     currentDeliveryDays = effectiveRule.options.rushTurnaround.days;
   }

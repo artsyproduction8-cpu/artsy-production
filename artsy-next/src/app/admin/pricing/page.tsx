@@ -18,6 +18,9 @@ import {
   resetPricingMatrix,
   DEFAULT_CAMERA_ANGLES,
   DEFAULT_DELIVERY_SLAS,
+  getBundleUnits,
+  getScaledCameraAngleCost,
+  getAvailableSlaOptionsForProduct,
 } from '@/lib/pricing/catalog-matrix';
 import { calculateFinancialWaterfall } from '@/lib/financial/engine';
 
@@ -112,18 +115,21 @@ export default function AdminPricingPage() {
     }
   }
 
-  // Active angle & delivery simulated adjustments
+  // Active angle & delivery simulated adjustments (with canonical bundle multiplier)
   const isWeddingPersonal =
     activeProductCategory?.id === 'wedding' || activeProductCategory?.id === 'personal';
+  const simUnits = getBundleUnits(activeProduct || undefined);
 
   const chosenAngle = cameraAngles.find((a) => a.id === simulatedAngleId) || cameraAngles[0];
-  const angleSurcharge = chosenAngle
-    ? isWeddingPersonal
-      ? chosenAngle.costWeddingPersonal
-      : chosenAngle.costBrandCorporate
-    : 0;
+  const angleSurcharge = getScaledCameraAngleCost(chosenAngle, isWeddingPersonal, simUnits);
 
-  const chosenDelivery = deliverySlas.find((s) => s.id === simulatedDeliveryId) || deliverySlas[0];
+  const simAvailableSlas = getAvailableSlaOptionsForProduct(
+    activeProductCategory?.id || 'wedding',
+    activeProduct || undefined,
+    deliverySlas
+  );
+  const chosenDelivery =
+    simAvailableSlas.find((s) => s.id === simulatedDeliveryId) || simAvailableSlas[0] || deliverySlas[0];
   const deliverySurcharge = chosenDelivery
     ? isWeddingPersonal
       ? chosenDelivery.costWeddingPersonal
@@ -911,13 +917,13 @@ export default function AdminPricingPage() {
                       Simulate Delivery Turnaround SLA
                     </span>
                     <div className="grid grid-cols-3 gap-1.5">
-                      {deliverySlas.map((sla) => (
+                      {simAvailableSlas.map((sla) => (
                         <button
                           key={sla.id}
                           type="button"
                           onClick={() => setSimulatedDeliveryId(sla.id)}
                           className={`py-1.5 px-2 rounded-xl text-[10px] font-bold text-center transition-all cursor-pointer ${
-                            simulatedDeliveryId === sla.id
+                            chosenDelivery?.id === sla.id
                               ? 'bg-[#0071E3] text-white'
                               : 'bg-white/10 text-white/70 hover:bg-white/15'
                           }`}
@@ -940,14 +946,14 @@ export default function AdminPricingPage() {
 
                   {angleSurcharge > 0 && (
                     <div className="flex items-center justify-between text-blue-300">
-                      <span>Camera Angle Surcharge</span>
+                      <span>Camera Angle Surcharge{simUnits > 1 ? ` (×${simUnits})` : ''}</span>
                       <span>+ ₹{angleSurcharge.toLocaleString('en-IN')}</span>
                     </div>
                   )}
 
                   {deliverySurcharge > 0 && (
                     <div className="flex items-center justify-between text-amber-300">
-                      <span>Expedited Delivery Surcharge</span>
+                      <span>Expedited Delivery Surcharge{simUnits > 1 ? ` (×${simUnits})` : ''}</span>
                       <span>+ ₹{deliverySurcharge.toLocaleString('en-IN')}</span>
                     </div>
                   )}

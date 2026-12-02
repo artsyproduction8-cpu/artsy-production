@@ -17,7 +17,10 @@ import {
   DeliverySlaRule,
   loadCameraAngleRules,
   loadDeliverySlaRules,
-  ServiceCategory
+  ServiceCategory,
+  getBundleUnits,
+  getScaledCameraAngleCost,
+  getAvailableSlaOptionsForProduct
 } from '@/lib/pricing/catalog-matrix';
 
 function generateBookingOrderId(): string {
@@ -227,144 +230,15 @@ export default function BookClient() {
     }
   };
 
-  // Selected sub-category details
+  // Selected sub-category details & bundle unit multiplier
   const activeSubs = subCategoriesDict[category] || subCategoriesDict['wedding'] || Object.values(subCategoriesDict)[0] || [];
-  const activeSub = activeSubs.find((s: any) => s.id === selectedSubId) || activeSubs[0] || { id: 'default', label: 'Standard', base: 3000, duration: 'Standard' };
+  const activeSub = activeSubs.find((s: any) => s.id === selectedSubId) || activeSubs[0] || { id: 'default', label: 'Standard', base: 3000, duration: 'Standard', bundleUnits: 1 };
   const baseServiceCost = activeSub.base || 3000;
+  const bundleUnits = getBundleUnits(activeSub);
 
-  // Filter and customize available SLAs based on category AND specific product selected
+  // Filter and scale available SLAs canonically based on category, product, and bundle units
   const availableSlas = useMemo(() => {
-    const subIdLower = (activeSub?.id || '').toLowerCase();
-    const subLabelLower = (activeSub?.label || '').toLowerCase();
-    const isReel = subIdLower.includes('reel') || subLabelLower.includes('reel');
-
-    // 1. Reel-specific SLAs (proportional bundle scaling: 48h per reel)
-    if (isReel) {
-      if (subIdLower === 'reel-trio') {
-        // 3 Reels: 3 x 48h = 144 Hours (6 Days)
-        return [
-          {
-            id: 'standard',
-            label: 'Standard Reel SLA (144h)',
-            turnaroundDays: '144 Hours SLA (6 Days)',
-            hours: 144,
-            costWeddingPersonal: 0,
-            costBrandCorporate: 0,
-            description: 'Complete 3-part social campaign conformed to music drops and color polish (48h/reel).',
-          },
-          {
-            id: 'priority',
-            label: '72h Express Rush',
-            turnaroundDays: '72 Hours Express',
-            hours: 72,
-            costWeddingPersonal: 2000,
-            costBrandCorporate: 2000,
-            description: 'Expedited 72-hour priority turnaround across all 3 vertical cuts.',
-          },
-        ];
-      }
-      if (subIdLower === 'reel-master') {
-        // 5 Reels: 5 x 48h = 240 Hours (10 Days)
-        return [
-          {
-            id: 'standard',
-            label: 'Standard Reel SLA (240h)',
-            turnaroundDays: '240 Hours SLA (10 Days)',
-            hours: 240,
-            costWeddingPersonal: 0,
-            costBrandCorporate: 0,
-            description: 'Full 5-reel suite sequenced with custom covers and sound design (48h/reel).',
-          },
-          {
-            id: 'priority',
-            label: '120h Express Rush',
-            turnaroundDays: '120 Hours Express (5 Days)',
-            hours: 120,
-            costWeddingPersonal: 3000,
-            costBrandCorporate: 3000,
-            description: 'Expedited 5-day rush turnaround across all 5 vertical reels.',
-          },
-        ];
-      }
-      // Single Reel: 48 Hours Express
-      return [
-        {
-          id: 'standard',
-          label: 'Standard Reel SLA (48h)',
-          turnaroundDays: '48 Hours Express',
-          hours: 48,
-          costWeddingPersonal: 0,
-          costBrandCorporate: 0,
-          description: 'Fast 48-hour turn with beat sync, dynamic motion, and color polish.',
-        },
-        {
-          id: 'priority',
-          label: '24h Express Rush',
-          turnaroundDays: '24 Hours Express',
-          hours: 24,
-          costWeddingPersonal: 1000,
-          costBrandCorporate: 1000,
-          description: 'Top-of-queue overnight priority dispatch for time-sensitive social drops.',
-        },
-      ];
-    }
-
-    // 2. Pre-Wedding couple films (5 Working Days standard, 10 days for complete suite)
-    const isPreWedding = subIdLower.includes('pre-wedding') || subLabelLower.includes('pre-wedding');
-    if (isPreWedding) {
-      const isSuite = subIdLower === 'pre-wedding-suite';
-      return [
-        {
-          id: 'standard',
-          label: isSuite ? 'Standard Destination Suite SLA' : 'Standard Pre-Wedding SLA',
-          turnaroundDays: isSuite ? '10 Working Days' : '5 Working Days',
-          hours: isSuite ? 240 : 120,
-          costWeddingPersonal: 0,
-          costBrandCorporate: 0,
-          description: isSuite
-            ? 'Complete destination suite: 3–5m narrative story film, 60s teaser, and 9:16 social reel.'
-            : 'Cinematic color conform, aerial drone stabilization, and dialogue audio mastering.',
-        },
-        {
-          id: 'priority',
-          label: isSuite ? 'Priority 5-Day Rush SLA' : 'Priority 48h Rush SLA',
-          turnaroundDays: isSuite ? '5 Working Days Priority' : '48 Hours Express',
-          hours: isSuite ? 120 : 48,
-          costWeddingPersonal: 2000,
-          costBrandCorporate: 1000,
-          description: isSuite
-            ? 'Expedited 5-day rush delivery across all 3 destination deliverables.'
-            : 'Expedited timeline assembly for immediate Save-the-Date social announcement.',
-        },
-      ];
-    }
-
-    // 3. Studio / Agency Retainers (Dedicated SLA)
-    const isRetainer = subIdLower.includes('retainer') || subLabelLower.includes('retainer');
-    if (isRetainer) {
-      const isAgency = subIdLower.includes('10');
-      return [
-        {
-          id: 'standard',
-          label: isAgency ? 'Agency Scale Retainer SLA' : 'Studio Growth Retainer SLA',
-          turnaroundDays: isAgency ? '72 Hours SLA' : '5 Working Days Priority',
-          hours: isAgency ? 72 : 120,
-          costWeddingPersonal: 0,
-          costBrandCorporate: 0,
-          description: isAgency 
-            ? 'Dedicated two-editor cluster with 48–72h rush turnaround and raw project files.' 
-            : 'Dedicated senior cutter with priority 5-day SLA and 24h revision turnaround.',
-        },
-      ];
-    }
-
-    // 4. Standard Wedding Films (7–10 days standard, 4–5 days priority)
-    if (category === 'wedding') {
-      return deliverySlas.filter((s) => s.id !== 'rush' && s.hours !== 48);
-    }
-
-    // 5. Brand / Corporate / Personal defaults
-    return deliverySlas;
+    return getAvailableSlaOptionsForProduct(category, activeSub, deliverySlas);
   }, [deliverySlas, category, activeSub]);
 
   // Keep turnaround in sync when switching between products with different SLA options
@@ -374,14 +248,10 @@ export default function BookClient() {
     }
   }, [availableSlas, turnaround]);
 
-  // Add-ons computed dynamically from active pricing engine matrix
+  // Add-ons computed dynamically from active pricing engine matrix scaled by bundleUnits
   const isWeddingPersonal = category === 'wedding' || category === 'personal';
   const selectedAngleRule = cameraAngles.find((a) => a.id === angles) || cameraAngles[0];
-  const angleCost = selectedAngleRule
-    ? isWeddingPersonal
-      ? selectedAngleRule.costWeddingPersonal
-      : selectedAngleRule.costBrandCorporate
-    : 0;
+  const angleCost = getScaledCameraAngleCost(selectedAngleRule, isWeddingPersonal, bundleUnits);
 
   const selectedSlaRule = availableSlas.find((s) => s.id === turnaround) || availableSlas[0] || deliverySlas[0];
   const turnaroundCost = selectedSlaRule
@@ -613,7 +483,8 @@ export default function BookClient() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                   {cameraAngles.map((a) => {
                     const isSelected = angles === a.id;
-                    const cost = isWeddingPersonal ? a.costWeddingPersonal : a.costBrandCorporate;
+                    const unitCost = isWeddingPersonal ? a.costWeddingPersonal : a.costBrandCorporate;
+                    const cost = getScaledCameraAngleCost(a, isWeddingPersonal, bundleUnits);
                     return (
                       <div
                         key={a.id}
@@ -644,8 +515,13 @@ export default function BookClient() {
                         <p className="text-[11px] text-[#86868B] mt-2">
                           {a.description}
                         </p>
-                        <div className="mt-3 pt-2 border-t border-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]">
-                          {cost === 0 ? 'Included' : `+₹${cost.toLocaleString('en-IN')}`}
+                        <div className="mt-3 pt-2 border-t border-[#F5F5F7] text-xs font-semibold text-[#1D1D1F] flex items-baseline justify-between gap-1">
+                          <span>{cost === 0 ? 'Included' : `+₹${cost.toLocaleString('en-IN')}`}</span>
+                          {bundleUnits > 1 && cost > 0 && (
+                            <span className="text-[10px] font-medium text-[#86868B]">
+                              ₹{unitCost.toLocaleString('en-IN')} × {bundleUnits}
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
@@ -665,6 +541,7 @@ export default function BookClient() {
                   {availableSlas.map((t) => {
                     const isSelected = turnaround === t.id;
                     const cost = isWeddingPersonal ? t.costWeddingPersonal : t.costBrandCorporate;
+                    const unitSlaCost = bundleUnits > 1 ? Math.round(cost / bundleUnits) : cost;
                     return (
                       <div
                         key={t.id}
@@ -697,8 +574,13 @@ export default function BookClient() {
                             {t.turnaroundDays}
                           </span>
                         </div>
-                        <div className="mt-3 pt-2 border-t border-[#F5F5F7] text-xs font-semibold text-[#1D1D1F]">
-                          {cost === 0 ? 'Included' : `+₹${cost.toLocaleString('en-IN')}`}
+                        <div className="mt-3 pt-2 border-t border-[#F5F5F7] text-xs font-semibold text-[#1D1D1F] flex items-baseline justify-between gap-1">
+                          <span>{cost === 0 ? 'Included' : `+₹${cost.toLocaleString('en-IN')}`}</span>
+                          {bundleUnits > 1 && cost > 0 && (
+                            <span className="text-[10px] font-medium text-[#86868B]">
+                              ₹{unitSlaCost.toLocaleString('en-IN')} × {bundleUnits}
+                            </span>
+                          )}
                         </div>
                       </div>
                     );
@@ -852,11 +734,15 @@ export default function BookClient() {
                     <span className="font-semibold text-[#1D1D1F]">₹{baseServiceCost.toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#86868B]">Camera Setup</span>
+                    <span className="text-[#86868B]">
+                      Camera Setup{bundleUnits > 1 && angleCost > 0 ? ` (×${bundleUnits})` : ''}
+                    </span>
                     <span className="font-semibold text-[#1D1D1F]">+{angleCost === 0 ? '₹0' : `₹${angleCost.toLocaleString('en-IN')}`}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#86868B]">Turnaround SLA</span>
+                    <span className="text-[#86868B]">
+                      Turnaround SLA{bundleUnits > 1 && turnaroundCost > 0 ? ` (×${bundleUnits})` : ''}
+                    </span>
                     <span className="font-semibold text-[#1D1D1F]">+{turnaroundCost === 0 ? '₹0' : `₹${turnaroundCost.toLocaleString('en-IN')}`}</span>
                   </div>
                   <div className="flex items-center justify-between pt-2 text-[#86868B]">

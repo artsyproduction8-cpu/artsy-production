@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import StudioVideoModal, { ModalVideoItem } from '../components/marketing/StudioVideoModal';
+import B2BComparisonSection from '../components/marketing/B2BComparisonSection';
 
 interface FAQItem {
   question: string;
@@ -171,9 +172,9 @@ const PACKAGES = [
   {
     name: 'Studio Growth (5 Projects/Mo)',
     badge: 'MOST POPULAR FOR STUDIOS',
-    turnaround: '5 Working Days / Project',
+    turnaround: '5 Working Days per project',
     price: '₹22,500',
-    period: '₹4,500 / project',
+    period: '₹4,500 per project',
     description: 'Designed for active studios handling 4 to 8 weddings monthly wanting a dedicated senior cutter.',
     points: [
       '5 Complete Client Deliverables (Highlight + Teaser)',
@@ -191,9 +192,9 @@ const PACKAGES = [
   {
     name: 'Agency Scale (10 Projects/Mo)',
     badge: 'ENTERPRISE RETROFIT',
-    turnaround: '48–72h / Project',
+    turnaround: '48–72h per project',
     price: '₹40,000',
-    period: '₹4,000 / project',
+    period: '₹4,000 per project',
     description: 'Maximum studio throughput for high-volume wedding cinematographers and production houses.',
     points: [
       '10 Complete Wedding Deliverables (Full Suite + Reels)',
@@ -605,6 +606,9 @@ export default function WhiteLabelSeoClient({ faqs }: WhiteLabelSeoClientProps) 
           </div>
         </div>
       </section>
+
+      {/* 5.5. B2B STUDIO COMPARISON & TRIAL */}
+      <B2BComparisonSection />
 
       {/* 6. FAQ SECTION */}
       <section className="w-full py-12 sm:py-16 bg-[#F5F5F7] border-t border-[#E5E5E7]" id="faq">

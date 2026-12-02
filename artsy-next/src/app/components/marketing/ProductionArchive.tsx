@@ -93,9 +93,6 @@ export default function ProductionArchive() {
         {/* Section Header */}
         <div className="mb-12">
           <div className="max-w-2xl">
-            <span className="text-[11px] font-bold tracking-widest uppercase text-[#3B82F6] block mb-1.5">
-              Verified Delivery
-            </span>
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[#1D1D1F]">
               Production standards &amp; delivery
             </h2>

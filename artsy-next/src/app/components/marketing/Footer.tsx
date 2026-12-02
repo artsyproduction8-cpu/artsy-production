@@ -11,9 +11,9 @@ export default function Footer() {
     <footer className="w-full bg-[#0A0A0A] border-t border-white/10 py-14 sm:py-16 text-white">
       <div className="max-w-[1200px] mx-auto px-6 sm:px-8">
         {/* Main Footer Columns */}
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-12 gap-8 pb-10 border-b border-white/10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 pb-10 border-b border-white/10">
           {/* Brand & Mission & Social Links */}
-          <div className="lg:col-span-5 flex flex-col items-start gap-3">
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-col items-start gap-3">
             <Link href="/" className="flex flex-col items-start leading-none select-none group">
               <span className="text-2xl font-extrabold uppercase tracking-tight text-white leading-none group-hover:text-white/80 transition-colors">
                 ARTSY
@@ -22,7 +22,7 @@ export default function Footer() {
                 PLACE FOR PERSPECTIVE
               </span>
             </Link>
-            <p className="text-sm leading-relaxed text-[#DCDFE3] max-w-sm font-normal mt-1">
+            <p className="text-xs sm:text-sm leading-relaxed text-[#DCDFE3] max-w-xs font-normal mt-1">
               High-performance editorial post-production studio pairing elite creative editors with international cinema, commercial campaigns, and creators.
             </p>
 
@@ -65,11 +65,11 @@ export default function Footer() {
           </div>
 
           {/* Studio Navigation & Discovery */}
-          <div className="lg:col-span-4 flex flex-col gap-3">
+          <div className="lg:col-span-2 flex flex-col gap-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-white">
-              Studio &amp; Suites
+              Studio
             </h3>
-            <ul className="flex flex-col gap-2 text-xs font-medium text-[#DCDFE3]">
+            <ul className="flex flex-col gap-2.5 text-xs font-medium text-[#DCDFE3]">
               <li>
                 <Link href="/services" className="hover:text-white transition-colors">
                   All Production Suites
@@ -77,12 +77,12 @@ export default function Footer() {
               </li>
               <li>
                 <Link href="/work" className="hover:text-white transition-colors">
-                  Cinematic Portfolio Archive
+                  Portfolio Archive
                 </Link>
               </li>
               <li>
                 <Link href="/creators" className="hover:text-white transition-colors">
-                  Vetted Creators Roster
+                  Creators Roster
                 </Link>
               </li>
               <li>
@@ -93,6 +93,69 @@ export default function Footer() {
               <li>
                 <Link href="/about" className="hover:text-white transition-colors">
                   About Us
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Dedicated Editing Suites */}
+          <div className="lg:col-span-2 flex flex-col gap-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+              Editing Suites
+            </h3>
+            <ul className="flex flex-col gap-2.5 text-xs font-medium text-[#DCDFE3]">
+              <li>
+                <Link href="/wedding-video-editing" className="hover:text-white transition-colors">
+                  Wedding Editing
+                </Link>
+              </li>
+              <li>
+                <Link href="/reels-video-editing" className="hover:text-white transition-colors">
+                  Instagram Reels
+                </Link>
+              </li>
+              <li>
+                <Link href="/pre-wedding-video-editing" className="hover:text-white transition-colors">
+                  Pre-Wedding Films
+                </Link>
+              </li>
+              <li>
+                <Link href="/white-label-video-editing" className="hover:text-white transition-colors">
+                  White-Label Studio
+                </Link>
+              </li>
+              <li>
+                <Link href="/outsource-video-editing-india" className="hover:text-white transition-colors">
+                  Outsource to India
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Regional Hubs */}
+          <div className="lg:col-span-2 flex flex-col gap-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+              Locations
+            </h3>
+            <ul className="flex flex-col gap-2.5 text-xs font-medium text-[#DCDFE3]">
+              <li>
+                <Link href="/wedding-video-editing-mumbai" className="hover:text-white transition-colors">
+                  Mumbai Studio
+                </Link>
+              </li>
+              <li>
+                <Link href="/wedding-video-editing-delhi" className="hover:text-white transition-colors">
+                  Delhi NCR Studio
+                </Link>
+              </li>
+              <li>
+                <Link href="/wedding-video-editing-bangalore" className="hover:text-white transition-colors">
+                  Bangalore Studio
+                </Link>
+              </li>
+              <li>
+                <Link href="/wedding-video-editing-goa" className="hover:text-white transition-colors">
+                  Goa Destination
                 </Link>
               </li>
             </ul>

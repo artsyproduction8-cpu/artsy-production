@@ -1,0 +1,49 @@
+{
+  "name": "Artsy — Daytime Lead & Pending Checkout Follow-Ups (10 AM–8 PM IST)",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 10,12,14,16,18,20 * * *"
+            }
+          ]
+        }
+      },
+      "id": "artsy-followup-trigger",
+      "name": "Every 2h (10 AM–8 PM IST)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const baseUrl = ($env.ARTSY_BASE_URL || 'http://host.docker.internal:3000').replace(/\\/$/, '');\nconst cronSecret = $env.ARTSY_CRON_SECRET || '';\n\nif (!cronSecret) {\n  return [{ json: { ok: false, reason: 'ARTSY_CRON_SECRET not set in ops-local/.env' } }];\n}\n\nconst result = await this.helpers.httpRequest({\n  method: 'GET',\n  url: `${baseUrl}/api/cron/lead-followups`,\n  headers: {\n    Authorization: `Bearer ${cronSecret}`,\n  },\n  json: true,\n});\n\nreturn [{ json: result }];"
+      },
+      "id": "artsy-followup-code",
+      "name": "Trigger Follow-Up Reminders",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 260]
+    }
+  ],
+  "connections": {
+    "Every 2h (10 AM–8 PM IST)": {
+      "main": [
+        [
+          {
+            "node": "Trigger Follow-Up Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Artsy — 10 AM to 10 PM IST Auto-Sync (Leads, Creators & Orders)",
+  "active": true,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/15 10-21 * * *"
+            }
+          ]
+        }
+      },
+      "id": "artsy-sync-trigger",
+      "name": "Every 15m (10 AM–10 PM IST)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "const baseUrl = ($env.ARTSY_BASE_URL || 'http://host.docker.internal:3000').replace(/\\/$/, '');\nconst syncSecret = $env.ARTSY_OPS_SYNC_SECRET || $env.ARTSY_CRON_SECRET || '';\nconst listmonkAuth = $env.LISTMONK_API_AUTH || '';\nconst leadsListId = Number($env.LISTMONK_LEADS_LIST_ID || 3);\nconst agencyListId = Number($env.LISTMONK_AGENCY_LIST_ID || 4);\nconst twentyKey = $env.TWENTY_API_KEY || '';\n\nif (!syncSecret) {\n  return [{ json: { ok: false, reason: 'ARTSY_OPS_SYNC_SECRET not set in ops-local/.env' } }];\n}\n\n// 1. Pull last 48h of sanitized data from Artsy (catches everything missed overnight)\nconst sinceIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();\nconst syncPayload = await this.helpers.httpRequest({\n  method: 'GET',\n  url: `${baseUrl}/api/admin/ops-sync?since=${encodeURIComponent(sinceIso)}`,\n  headers: { Authorization: `Bearer ${syncSecret}` },\n  json: true,\n});\n\nconst leads = Array.isArray(syncPayload?.leads) ? syncPayload.leads : [];\nconst creators = Array.isArray(syncPayload?.creators) ? syncPayload.creators : [];\nconst pendingOrders = Array.isArray(syncPayload?.pendingOrders) ? syncPayload.pendingOrders : [];\nconst paidOrders = Array.isArray(syncPayload?.paidOrders) ? syncPayload.paidOrders : [];\n\nlet listmonkSynced = 0;\nlet twentyLeadsSynced = 0;\nlet twentyOppsSynced = 0;\nlet twentyCreatorsSynced = 0;\n\nconst parseBudgetInr = (val) => {\n  const digits = String(val || '').replace(/[^0-9]/g, '');\n  const num = Number(digits || 0);\n  return Number.isFinite(num) && num > 0 ? num : 0;\n};\n\nconst ensureTwentyPerson = async (name, email, phone, jobTitle, city = '') => {\n  if (!twentyKey || !email) return null;\n  try {\n    const existing = await this.helpers.httpRequest({\n      method: 'GET',\n      url: `http://artsy_twenty_server:3000/rest/people?filter=emails.primaryEmail[eq]:\"${encodeURIComponent(email)}\"`,\n      headers: { Authorization: `Bearer ${twentyKey}` },\n      json: true,\n    });\n    const found = existing?.data?.people?.[0];\n    if (found?.id) return found.id;\n    const parts = String(name || 'Artsy Contact').trim().split(/\\s+/);\n    const created = await this.helpers.httpRequest({\n      method: 'POST',\n      url: 'http://artsy_twenty_server:3000/rest/people',\n      headers: { Authorization: `Bearer ${twentyKey}`, 'Content-Type': 'application/json' },\n      body: {\n        name: { firstName: parts[0] || 'Contact', lastName: parts.slice(1).join(' ') || '' },\n        emails: { primaryEmail: email },\n        phones: phone ? { primaryPhoneNumber: phone } : undefined,\n        city,\n        jobTitle,\n      },\n      json: true,\n    });\n    return created?.data?.createPerson?.id || null;\n  } catch {\n    return null;\n  }\n};\n\nconst ensureTwentyOpportunity = async (title, amountInr, stage, personId) => {\n  if (!twentyKey || !title) return false;\n  try {\n    const existing = await this.helpers.httpRequest({\n      method: 'GET',\n      url: `http://artsy_twenty_server:3000/rest/opportunities?filter=name[eq]:\"${encodeURIComponent(title)}\"`,\n      headers: { Authorization: `Bearer ${twentyKey}` },\n      json: true,\n    });\n    if (Array.isArray(existing?.data?.opportunities) && existing.data.opportunities.length > 0) {\n      return false;\n    }\n    await this.helpers.httpRequest({\n      method: 'POST',\n      url: 'http://artsy_twenty_server:3000/rest/opportunities',\n      headers: { Authorization: `Bearer ${twentyKey}`, 'Content-Type': 'application/json' },\n      body: {\n        name: title,\n        stage,\n        amount: amountInr > 0 ? { amountMicros: amountInr * 1000000, currencyCode: 'INR' } : undefined,\n        pointOfContactId: personId || undefined,\n      },\n      json: true,\n    });\n    return true;\n  } catch {\n    return false;\n  }\n};\n\n// 2. Sync Leads -> Listmonk + Twenty CRM (Person + Opportunity)\nfor (const lead of leads) {\n  if (listmonkAuth && lead.email) {\n    const targetList = ['brand', 'corporate'].includes(lead.category) ? agencyListId : leadsListId;\n    try {\n      await this.helpers.httpRequest({\n        method: 'POST',\n        url: 'http://artsy_listmonk:9000/api/subscribers',\n        headers: { Authorization: `Basic ${listmonkAuth}`, 'Content-Type': 'application/json' },\n        body: {\n          email: lead.email,\n          name: lead.name || 'Artsy Lead',\n          status: 'enabled',\n          lists: [targetList],\n          preconfirm_subscriptions: true,\n          attribs: { category: lead.category || 'other', budget: lead.budget || '', phone: lead.phone || '' },\n        },\n        json: true,\n      });\n      listmonkSynced += 1;\n    } catch {}\n  }\n\n  if (twentyKey && lead.email) {\n    const personId = await ensureTwentyPerson(lead.name, lead.email, lead.phone, `Lead (${lead.category || 'other'})`);\n    if (personId) twentyLeadsSynced += 1;\n    const oppTitle = `[Lead • ${lead.category || 'other'}] ${lead.name} (${String(lead.id || '').slice(0, 6)})`;\n    const createdOpp = await ensureTwentyOpportunity(oppTitle, parseBudgetInr(lead.budget), 'NEW', personId);\n    if (createdOpp) twentyOppsSynced += 1;\n  }\n}\n\n// 3. Sync Pending & Paid Orders -> Twenty Opportunities\nfor (const ord of pendingOrders) {\n  if (!twentyKey) break;\n  const personId = await ensureTwentyPerson(ord.clientName, ord.clientEmail, ord.clientPhone, 'Artsy Client');\n  const oppTitle = `[Pending #${ord.orderNumber}] ${ord.clientName} (${ord.serviceKey})`;\n  const createdOpp = await ensureTwentyOpportunity(oppTitle, Number(ord.amountInr || 0), 'SCREENING', personId);\n  if (createdOpp) twentyOppsSynced += 1;\n}\n\nfor (const ord of paidOrders) {\n  if (!twentyKey) break;\n  const oppTitle = `[Paid #${ord.orderNumber}] ${ord.clientName} (${ord.serviceKey})`;\n  const createdOpp = await ensureTwentyOpportunity(oppTitle, Number(ord.amountInr || 0), 'CUSTOMER', null);\n  if (createdOpp) twentyOppsSynced += 1;\n}\n\n// 4. Sync Sanitized Creators -> Twenty CRM (Public display name, skills, city ONLY)\nif (twentyKey) {\n  for (const creator of creators) {\n    const display = String(creator.publicDisplayName || 'Artsy Creator').trim();\n    const parts = display.split(/\\s+/);\n    const tag = String(creator.id || '').slice(0, 8);\n    try {\n      const existing = await this.helpers.httpRequest({\n        method: 'GET',\n        url: `http://artsy_twenty_server:3000/rest/people?filter=name.firstName[eq]:\"${encodeURIComponent(parts[0] || display)}\"`,\n        headers: { Authorization: `Bearer ${twentyKey}` },\n        json: true,\n      });\n      const match = (existing?.data?.people || []).find((p) => (p.jobTitle || '').includes(tag));\n      if (!match) {\n        await this.helpers.httpRequest({\n          method: 'POST',\n          url: 'http://artsy_twenty_server:3000/rest/people',\n          headers: { Authorization: `Bearer ${twentyKey}`, 'Content-Type': 'application/json' },\n          body: {\n            name: { firstName: parts[0] || display, lastName: parts.slice(1).join(' ') || '' },\n            city: creator.city || '',\n            jobTitle: `Creator [${creator.approvalStatus}] • ${tag}`,\n          },\n          json: true,\n        });\n        twentyCreatorsSynced += 1;\n      }\n    } catch {}\n  }\n}\n\nreturn [{\n  json: {\n    ok: true,\n    syncedAt: new Date().toISOString(),\n    fetched: syncPayload?.counts || {},\n    listmonkSynced,\n    twentyLeadsSynced,\n    twentyOppsSynced,\n    twentyCreatorsSynced,\n  },\n}];"
+      },
+      "id": "artsy-sync-code",
+      "name": "Sync Leads, Orders & Creators",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 260]
+    }
+  ],
+  "connections": {
+    "Every 15m (10 AM–10 PM IST)": {
+      "main": [
+        [
+          {
+            "node": "Sync Leads, Orders & Creators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Asia/Kolkata"
+  }
+}

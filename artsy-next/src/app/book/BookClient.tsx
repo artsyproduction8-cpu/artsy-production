@@ -94,9 +94,37 @@ export default function BookClient() {
   const [mobile, setMobile] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
+  // Referral attribution (?ref=partner) & non-checkout quote lead capture state
+  const [referralCode, setReferralCode] = useState<string>('');
+  const [showQuoteForm, setShowQuoteForm] = useState<boolean>(false);
+  const [quoteName, setQuoteName] = useState<string>('');
+  const [quoteEmail, setQuoteEmail] = useState<string>('');
+  const [quotePhone, setQuotePhone] = useState<string>('');
+  const [quoteWhatsappOptIn, setQuoteWhatsappOptIn] = useState<boolean>(true);
+  const [quoteStatus, setQuoteStatus] = useState<{ type: 'idle' | 'submitting' | 'success' | 'error'; message?: string }>({ type: 'idle' });
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const refParam = searchParams.get('ref')?.trim();
+    if (refParam) {
+      const cleanRef = refParam.slice(0, 60);
+      setReferralCode(cleanRef);
+      localStorage.setItem('artsy_referral_code', cleanRef);
+      sessionStorage.setItem('artsy_referral_code', cleanRef);
+    } else {
+      const storedRef = sessionStorage.getItem('artsy_referral_code') || localStorage.getItem('artsy_referral_code') || '';
+      if (storedRef) setReferralCode(storedRef);
+    }
+  }, [searchParams]);
+
   useEffect(() => {
     if (user?.phone && !mobile) {
       setMobile(user.phone.replace(/\D/g, '').slice(-10));
+    }
+    if (user) {
+      if (user.full_name && !quoteName) setQuoteName(user.full_name);
+      if (user.email && !quoteEmail) setQuoteEmail(user.email);
+      if (user.phone && !quotePhone) setQuotePhone(user.phone.replace(/\D/g, '').slice(-10));
     }
   }, [user]);
 
@@ -297,6 +325,7 @@ export default function BookClient() {
         clientName: isAuthenticated && user ? (user.full_name || 'Client') : undefined,
         preferredCreatorId,
         preferredCreatorName,
+        referralCode: referralCode || undefined,
         requirements: {
           category,
           subCategory: activeSub.id,
@@ -329,6 +358,57 @@ export default function BookClient() {
       return;
     }
     router.push('/book/checkout');
+  };
+
+  const handleSaveQuoteLead = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = quotePhone.replace(/\D/g, '');
+    if (!quoteName.trim() || !quoteEmail.trim() || digits.length !== 10) {
+      setQuoteStatus({
+        type: 'error',
+        message: 'Please enter your name, email, and 10-digit WhatsApp mobile number.',
+      });
+      return;
+    }
+
+    setQuoteStatus({ type: 'submitting' });
+    try {
+      const serviceName = `${categoriesList.find((c) => c.key === category)?.title || category} — ${activeSub.label}`;
+      const res = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: quoteName.trim(),
+          email: quoteEmail.trim(),
+          phone: `+91${digits}`,
+          category,
+          source: 'book_quote',
+          whatsappOptIn: quoteWhatsappOptIn,
+          referralCode: referralCode || undefined,
+          message: notes.trim() || undefined,
+          quoteSummary: {
+            serviceName,
+            subCategory: activeSub.id,
+            angles,
+            angleLabel: selectedAngleRule?.label || angles,
+            turnaround,
+            turnaroundLabel: selectedSlaRule?.label || turnaround,
+            totalPayable,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setQuoteStatus({ type: 'error', message: data.error || 'Could not save quote. Please try again.' });
+        return;
+      }
+      setQuoteStatus({
+        type: 'success',
+        message: data.message || 'Quote saved! Check your email for the breakdown.',
+      });
+    } catch {
+      setQuoteStatus({ type: 'error', message: 'Network error while saving quote.' });
+    }
   };
 
   return (
@@ -852,6 +932,81 @@ export default function BookClient() {
                       </p>
                     </div>
                   )}
+
+                  {/* Non-checkout Quote Lead Capture (Preserves Guest Checkout Ban) */}
+                  <div className="mt-4 pt-4 border-t border-[#F5F5F7]">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuoteForm((prev) => !prev)}
+                      className="w-full py-2.5 px-3 rounded-xl border border-[#E5E5E7] bg-[#F9F9FB] hover:bg-[#F5F5F7] text-[#1D1D1F] text-xs font-semibold transition-colors flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Save &amp; Send Quote (Email / WhatsApp)</span>
+                      <span className="text-[#86868B]">{showQuoteForm ? '−' : '+'}</span>
+                    </button>
+
+                    {showQuoteForm && (
+                      <form onSubmit={handleSaveQuoteLead} className="mt-3 p-3.5 rounded-xl bg-[#F9F9FB] border border-[#E5E5E7] space-y-2.5">
+                        <p className="text-[11px] text-[#6E6E73]">
+                          Not ready to pay yet? Get this 7-day quote on email &amp; WhatsApp.
+                        </p>
+                        <input
+                          type="text"
+                          placeholder="Your Name"
+                          value={quoteName}
+                          onChange={(e) => setQuoteName(e.target.value)}
+                          maxLength={100}
+                          required
+                          className="w-full h-9 px-3 rounded-lg bg-white border border-[#E5E5E7] text-xs text-[#1D1D1F] focus:outline-none focus:border-[#3B82F6]"
+                        />
+                        <input
+                          type="email"
+                          placeholder="Email Address"
+                          value={quoteEmail}
+                          onChange={(e) => setQuoteEmail(e.target.value)}
+                          maxLength={200}
+                          required
+                          className="w-full h-9 px-3 rounded-lg bg-white border border-[#E5E5E7] text-xs text-[#1D1D1F] focus:outline-none focus:border-[#3B82F6]"
+                        />
+                        <div className="flex items-center h-9 rounded-lg bg-white border border-[#E5E5E7] overflow-hidden focus-within:border-[#3B82F6]">
+                          <span className="px-2.5 h-full flex items-center bg-[#F5F5F7] border-r border-[#E5E5E7] text-[11px] font-semibold text-[#1D1D1F] shrink-0">
+                            🇮🇳 +91
+                          </span>
+                          <input
+                            type="tel"
+                            inputMode="numeric"
+                            placeholder="10-digit WhatsApp number"
+                            value={quotePhone}
+                            onChange={(e) => setQuotePhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                            maxLength={10}
+                            required
+                            className="w-full h-full px-2.5 text-xs text-[#1D1D1F] focus:outline-none"
+                          />
+                        </div>
+                        <label className="flex items-center gap-2 text-[11px] text-[#6E6E73] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={quoteWhatsappOptIn}
+                            onChange={(e) => setQuoteWhatsappOptIn(e.target.checked)}
+                            className="rounded border-[#E5E5E7]"
+                          />
+                          <span>Send quote updates on WhatsApp (10 AM–10 PM IST)</span>
+                        </label>
+                        {quoteStatus.type === 'error' && (
+                          <p className="text-[11px] text-red-600 font-medium">{quoteStatus.message}</p>
+                        )}
+                        {quoteStatus.type === 'success' && (
+                          <p className="text-[11px] text-emerald-700 font-medium">{quoteStatus.message}</p>
+                        )}
+                        <button
+                          type="submit"
+                          disabled={quoteStatus.type === 'submitting'}
+                          className="w-full py-2.5 rounded-lg bg-[#3B82F6] hover:bg-[#2563EB] text-white text-xs font-semibold transition-colors disabled:opacity-50 cursor-pointer"
+                        >
+                          {quoteStatus.type === 'submitting' ? 'Saving Quote...' : 'Email & Save Quote →'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
                 </div>
 
               </div>
